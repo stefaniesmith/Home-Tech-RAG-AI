@@ -286,12 +286,14 @@ def test_device_tool_cannot_override_conversation_scope(client, chat):
 
 def test_household_members_does_not_expose_another_household(client, chat):
     token = invitation(client)
-    register(client, "member@example.com", invitation_token=token, name="Bob")
+    response = register(client, "member@example.com", invitation_token=token, first_name="Bob")
+    assert response.status_code == 201, response.text
     members = client.get("/api/household/members").json()
-    assert {m["name"] for m in members} == {"Alice", "Bob"}
+    assert {m["name"] for m in members} == {"Alice Smith", "Bob Smith"}
     assert sum(m["is_you"] for m in members) == 1
-    register(client, "other@example.com", name="Other")
-    assert [m["name"] for m in client.get("/api/household/members").json()] == ["Other"]
+    response = register(client, "other@example.com", first_name="Other")
+    assert response.status_code == 201, response.text
+    assert [m["name"] for m in client.get("/api/household/members").json()] == ["Other Smith"]
 
 
 def test_provider_adapter_preserves_parsed_tool_arguments(monkeypatch):

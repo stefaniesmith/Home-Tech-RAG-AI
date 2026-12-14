@@ -10,10 +10,7 @@ from hometech.services.errors import ApplicationError
 
 def require_rag(settings: Settings) -> None:
     """Reject missing configuration before a job is claimed or a provider is constructed."""
-    if (
-        not settings.openai_api_key
-        or not settings.openai_api_key.get_secret_value().strip()
-    ):
+    if not settings.openai_api_key or not settings.openai_api_key.get_secret_value().strip():
         raise ApplicationError(503, "Manual processing and search are not configured yet.")
 
 

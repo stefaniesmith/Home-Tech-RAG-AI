@@ -135,8 +135,9 @@ sh scripts/check.sh
 This runs backend Ruff lint/format, mypy, pytest, and frontend `pnpm check`.
 Integration tests use explicit disposable PostgreSQL/Qdrant prerequisites; see
 [test execution guide](backend/tests/README.md). No API key is needed.
-`docker compose config --quiet` validates the application Compose configuration
-separately.
+The workflow defines separate fast checks and required integration jobs; hosted
+execution must be confirmed in GitHub Actions. `docker compose config --quiet`
+validates the application Compose configuration separately.
 
 
 ## Evaluation

@@ -210,9 +210,7 @@ def prepared_evaluation(client, app_db, ingestion, monkeypatch):
     assert response.status_code == 200
     assert process(client, app_db, ingestion)
     embedder.calls.clear()
-    settings = settings.model_copy(
-        update={"openai_api_key": SecretStr("offline-test-key")}
-    )
+    settings = settings.model_copy(update={"openai_api_key": SecretStr("offline-test-key")})
     monkeypatch.setattr(evaluation, "create_database_engine", lambda _: app_db[1])
     case = EvaluationCase(**case_data(source_sha256=hashlib.sha256(data).hexdigest()))
     return SimpleNamespace(
