@@ -1,0 +1,152 @@
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://${APP_DATABASE_USER:-hometech_app}:${APP_DATABASE_PASSWORD:-hometech-app-local}@postgres:5432/${POSTGRES_DB:-hometech}
+    S3_ENDPOINT_URL: http://seaweedfs:8333
+    S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:8333}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-hometech}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:-hometech-local-secret}
+    S3_BUCKET: ${S3_BUCKET:-manuals}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    QDRANT_URL: http://qdrant:6333
+    TRACING_ENABLED: ${TRACING_ENABLED:-false}
+    TRACING_ENDPOINT: http://phoenix:6006/v1/traces
+    TRACING_PROJECT: ${TRACING_PROJECT:-home-tech-help-local}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+    CHAT_MAX_OUTPUT_TOKENS: ${CHAT_MAX_OUTPUT_TOKENS:-1200}
+    CHAT_HISTORY_TOKENS: ${CHAT_HISTORY_TOKENS:-6000}
+    CHAT_MAX_TOOL_ROUNDS: ${CHAT_MAX_TOOL_ROUNDS:-4}
+    CHAT_TURN_TIMEOUT_SECONDS: ${CHAT_TURN_TIMEOUT_SECONDS:-180}
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+    EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+    CHUNK_SIZE: ${CHUNK_SIZE:-500}
+    CHUNK_OVERLAP: ${CHUNK_OVERLAP:-75}
+    RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-6}
+    INGESTION_LEASE_SECONDS: ${INGESTION_LEASE_SECONDS:-900}
+    INGESTION_MAX_ATTEMPTS: ${INGESTION_MAX_ATTEMPTS:-3}
+    PDF_EXTRACTION_TIMEOUT_SECONDS: ${PDF_EXTRACTION_TIMEOUT_SECONDS:-180}
+    PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:5173}
+    APP_ORIGINS: '${APP_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
+    AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+    SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+    INVITATION_TTL_HOURS: ${INVITATION_TTL_HOURS:-48}
+    MAX_MANUAL_BYTES: ${MAX_MANUAL_BYTES:-26214400}
+    MAX_MANUAL_PAGES: ${MAX_MANUAL_PAGES:-500}
+    PDF_VALIDATION_TIMEOUT_SECONDS: ${PDF_VALIDATION_TIMEOUT_SECONDS:-20}
+    UPLOAD_URL_TTL_SECONDS: ${UPLOAD_URL_TTL_SECONDS:-300}
+
+services:
+  phoenix:
+    image: arizephoenix/phoenix:22.1.0
+    profiles: ["observability"]
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_ENABLE_AUTH: "false"
+    ports:
+      - "127.0.0.1:${PHOENIX_PORT:-6006}:6006"
+    volumes:
+      - phoenix_data:/data
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hometech}
+      POSTGRES_USER: ${POSTGRES_USER:-hometech}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hometech-local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-hometech}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-hometech-local-secret}
+      S3_BUCKET: ${S3_BUCKET:-manuals}
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9333/cluster/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    # The upstream image has no curl; the API readiness check probes /readyz.
+
+  init:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      ADMIN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-hometech}:${POSTGRES_PASSWORD:-hometech-local}@postgres:5432/${POSTGRES_DB:-hometech}
+    command: ["sh", "-c", "uv run --no-sync alembic upgrade head && uv run --no-sync python -m hometech.agent.persistence && uv run --no-sync python -m hometech.db.provision && uv run --no-sync python -m hometech.storage.s3"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/api/health/ready', timeout=15)"]
+      interval: 10s
+      timeout: 15s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    <<: *backend
+    profiles: ["ingestion"]
+    command: ["uv", "run", "--no-sync", "python", "-m", "hometech.ingestion.worker"]
+    restart: on-failure:3
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+  seaweedfs_data:
+  qdrant_data:
+  phoenix_data:

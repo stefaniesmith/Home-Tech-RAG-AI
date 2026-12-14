@@ -1,0 +1,23 @@
+.git
+.venv
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.deepeval
+.idea
+.junie
+.env
+.env.*
+!.env.example
+
+temp_manuals
+evaluation/results
+backend/evaluation/results
+
+# Private logo design sources and font inputs; ship only final SVG artwork.
+assets/brand/
+assets/logo-concepts/
+frontend/public/brand/Nunito-OFL.txt

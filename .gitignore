@@ -6,7 +6,17 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.deepeval/
 .DS_Store
 .env
 .env.*
 !.env.example
+
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local reference manuals and generated evaluation reports
+temp_manuals/
+backend/evaluation/results/
