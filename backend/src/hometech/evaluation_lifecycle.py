@@ -34,7 +34,7 @@ def prepared_account(
     """
     inspect_dataset(cases, directory, settings)
     require_rag(settings)
-    schema = 'evaluation_' + uuid4().hex
+    schema = "evaluation_" + uuid4().hex
     with ExitStack() as resources:
         admin = create_database_engine(
             settings.model_copy(update={"database_url": settings.admin_database_url})
@@ -49,11 +49,11 @@ def prepared_account(
 
         resources.callback(drop_schema)
         url = make_url(settings.admin_database_url).update_query_dict(
-            {'options': f'-csearch_path={schema}'}
+            {"options": f"-csearch_path={schema}"}
         )
-        isolated = settings.model_copy(update={
-            'database_url': url.render_as_string(hide_password=False)
-        })
+        isolated = settings.model_copy(
+            update={"database_url": url.render_as_string(hide_password=False)}
+        )
         engine = create_engine(url)
         resources.callback(engine.dispose)
         Base.metadata.create_all(engine)
@@ -73,16 +73,16 @@ def prepared_account(
                         *[
                             partial(index.cleanup, collection, document.id, [])
                             for collection in db.scalars(
-                                select(IngestionJob.collection).where(
-                                    IngestionJob.document_id == document.id
-                                ).distinct()
+                                select(IngestionJob.collection)
+                                .where(IngestionJob.document_id == document.id)
+                                .distinct()
                             )
                         ],
-                        partial(s3.delete_object,
-                            Bucket=isolated.s3_bucket, Key=document.staging_key
+                        partial(
+                            s3.delete_object, Bucket=isolated.s3_bucket, Key=document.staging_key
                         ),
-                        partial(s3.delete_object,
-                            Bucket=isolated.s3_bucket, Key=document.storage_key
+                        partial(
+                            s3.delete_object, Bucket=isolated.s3_bucket, Key=document.storage_key
                         ),
                     ]
                     for action in actions:
@@ -91,20 +91,30 @@ def prepared_account(
                         except Exception as error:
                             errors.append(error)
             if errors:
-                raise ExceptionGroup('Evaluation external cleanup failed', errors)
+                raise ExceptionGroup("Evaluation external cleanup failed", errors)
 
         resources.callback(cleanup_external)
-        email = f'{schema}@example.com'
+        email = f"{schema}@example.com"
         with Session(engine) as db:
             cookie, _ = auth.register(
-                db, isolated, first_name='Evaluation', last_name='User', email=email, password=uuid4().hex,
-                invitation_token=None, previous_cookie=None,
+                db,
+                isolated,
+                first_name="Evaluation",
+                last_name="User",
+                email=email,
+                password=uuid4().hex,
+                invitation_token=None,
+                previous_cookie=None,
             )
             context = auth.authenticate(db, cookie)
             for filename in dict.fromkeys(case.source for case in cases):
-                device = devices.create(db, context, DeviceCreate(
-                    name=Path(filename).stem[:120], category='Other', manufacturer='Evaluation'
-                ))
+                device = devices.create(
+                    db,
+                    context,
+                    DeviceCreate(
+                        name=Path(filename).stem[:120], category="Other", manufacturer="Evaluation"
+                    ),
+                )
                 data = (directory / filename).read_bytes()
                 ticket = manuals.begin_upload(
                     db, context, device.id, isolated, filename=filename, file_size=len(data)
@@ -112,11 +122,13 @@ def prepared_account(
                 document = db.get(Document, ticket.document_id)
                 assert document is not None
                 s3.put_object(
-                    Bucket=isolated.s3_bucket, Key=document.staging_key,
-                    Body=data, ContentType='application/pdf',
+                    Bucket=isolated.s3_bucket,
+                    Key=document.staging_key,
+                    Body=data,
+                    ContentType="application/pdf",
                 )
                 manuals.complete_upload(db, context, ticket.document_id, isolated, s3)
                 db.commit()
                 if not process_one(engine, isolated, s3, embedder, index):
-                    raise RuntimeError(f'No ingestion job for {filename}')
+                    raise RuntimeError(f"No ingestion job for {filename}")
         yield isolated, email

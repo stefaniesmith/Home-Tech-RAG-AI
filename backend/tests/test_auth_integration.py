@@ -33,7 +33,14 @@ PASSWORD = "several memorable words together"
 def register(client, email="alice@example.com", **extra):
     client.cookies.clear()
     return client.post(
-        "/api/auth/register", json={"first_name": "Alice", "last_name": "Smith", "email": email, "password": PASSWORD, **extra}
+        "/api/auth/register",
+        json={
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "email": email,
+            "password": PASSWORD,
+            **extra,
+        },
     )
 
 
@@ -179,7 +186,12 @@ def test_origin_csrf_identity_and_validation_boundaries(client):
         client.post(
             "/api/auth/register",
             headers={"Origin": "https://untrusted.example"},
-            json={"first_name": "Alice", "last_name": "Smith", "email": "alice@example.com", "password": PASSWORD},
+            json={
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "email": "alice@example.com",
+                "password": PASSWORD,
+            },
         ).status_code
         == 403
     )

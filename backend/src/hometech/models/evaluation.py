@@ -150,7 +150,8 @@ class EvaluationReport(EvaluationModel):
             name = f"hit_rate_at_{cutoff}"
             measured = (
                 sum(row.reciprocal_rank >= 1 / cutoff for row in self.cases) / len(self.cases)
-                if self.top_k >= cutoff else None
+                if self.top_k >= cutoff
+                else None
             )
             supplied = getattr(self, name)
             if supplied is not None and supplied != measured:
