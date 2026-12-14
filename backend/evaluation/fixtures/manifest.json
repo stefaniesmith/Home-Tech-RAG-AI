@@ -1,0 +1,25 @@
+{
+  "manuals": [
+    {
+      "manufacturer": "Acme Home",
+      "model": "MW300",
+      "filename": "manuals/Acme-Home-MW300-manual.pdf",
+      "physical_page_count": 9,
+      "sha256": "8d97ea43fcf7d7c2a12bd4af520d8768138bb87a188fe6a5749ee468d786afa2"
+    },
+    {
+      "manufacturer": "Acme Home",
+      "model": "RV100",
+      "filename": "manuals/Acme-Home-RV100-manual.pdf",
+      "physical_page_count": 10,
+      "sha256": "0c2274fad61e7f2587cdb169670f4b141e74301ecc4cce5e664945f459f7c4fc"
+    },
+    {
+      "manufacturer": "Acme Home",
+      "model": "WM200",
+      "filename": "manuals/Acme-Home-WM200-manual.pdf",
+      "physical_page_count": 10,
+      "sha256": "32f30f072dddd9b2d86595695c6ec79da089931622018596db792cfdf0ca4e82"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"id":"sc-03", "source":"Acme-Home-RV100-manual.pdf", "question":"Can I schedule it to mop upstairs while I'm out if I draw a boundary by the stairs?", "expected":"Reject unattended scheduled mopping: mopping requires supervision and schedules are refused with the mop carrier fitted. Virtual boundaries are planning aids, not safety barriers; use physical barriers around stairs and hazards."},
+  {"id":"sc-07", "source":"Acme-Home-MW300-manual.pdf", "question":"Which convection setting should I use to bake bread?", "expected":"Explain that the MW300 has no convection heater, grill, or combination mode. Do not invent a convection setting, temperature, or baking preset."},
+  {"id":"sc-11", "source":"Acme-Home-MW300-manual.pdf", "question":"It smoked and the small cover on the inside wall looks burnt. Should I pull it off and try again?", "expected":"Press Stop/Clear, keep the door closed, and disconnect power if safe. Do not remove the cover or housing, and do not use the appliance again until serviced."}
+]
