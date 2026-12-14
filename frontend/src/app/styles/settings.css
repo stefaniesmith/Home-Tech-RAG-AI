@@ -1,0 +1,160 @@
+.settings-panel {
+  max-width: 680px;
+  margin-top: 12px;
+}
+.settings-section {
+  padding-bottom: 28px;
+}
+.settings-section + .settings-section {
+  border-top: 1px solid var(--color-border);
+  padding-top: 28px;
+}
+.settings-section h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0 0 16px;
+}
+.settings-account {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.settings-account > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+}
+.settings-account dd {
+  font-size: 14px;
+  margin: 0;
+}
+.settings-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.settings-section-heading h2 {
+  margin-bottom: 5px;
+}
+.settings-section-heading p,
+.settings-description {
+  color: var(--color-muted);
+  font-size: 14px;
+  margin: 0;
+}
+.settings-member-count {
+  font-size: 12px;
+  color: var(--color-muted);
+  white-space: nowrap;
+  padding-top: 4px;
+}
+.settings-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.settings-members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.settings-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--color-teal);
+  background: #e4f2ee;
+  font-weight: 600;
+}
+.settings-member-name {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.settings-you {
+  color: var(--color-teal);
+  background: #e4f2ee;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.settings-feedback {
+  margin: 12px 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.settings-feedback p {
+  margin: 0 0 6px;
+}
+.settings-invitations > button {
+  font-size: 14px;
+}
+.invitation-result {
+  margin-top: 18px;
+}
+.invitation-created,
+.invitation-copied {
+  color: var(--color-teal);
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+.invitation-result > label {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.invitation-copy-row {
+  display: flex;
+  gap: 10px;
+}
+.invitation-copy-row input {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+}
+.invitation-copy-row button {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.invitation-result .field-help {
+  margin-top: 10px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.invitation-copied {
+  margin: 10px 0 0;
+}
+.invitation-result .invitation-another {
+  font-size: 13px;
+  margin-top: 16px;
+}
+@media (max-width: 450px) {
+  .settings-account > div {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .invitation-copy-row {
+    flex-wrap: wrap;
+  }
+  .invitation-copy-row input {
+    flex-basis: 100%;
+  }
+}
+
+.profile-form {
+  display: grid;
+  gap: 0.65rem;
+  max-width: 28rem;
+}
+.profile-form > div {
+  display: flex;
+  gap: 1rem;
+}

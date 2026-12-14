@@ -1,0 +1,414 @@
+/* Signed-in application layout. The existing palette and SVG assets are shared. */
+.workspace-shell {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.workspace-shell [hidden] {
+  display: none !important;
+}
+.skip-navigation {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 60;
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+}
+.skip-navigation:focus {
+  top: 12px;
+}
+.workspace-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 26px 18px 18px;
+  background: var(--color-teal);
+  border-right: 1px solid var(--color-teal);
+  color: var(--color-surface);
+}
+.workspace-sidebar button {
+  margin: 0;
+}
+.workspace-sidebar > * {
+  flex-shrink: 0;
+}
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px 28px;
+}
+.sidebar-brand .brand {
+  min-width: 0;
+  flex: 1;
+}
+.sidebar-brand .brand-logo {
+  width: 210px;
+  max-width: 100%;
+}
+.sidebar-close {
+  background: transparent;
+  color: var(--color-surface);
+  font-size: 26px;
+  line-height: 1;
+  padding: 6px;
+}
+.sidebar-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.new-conversation {
+  background: var(--color-surface);
+  color: var(--color-teal);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-weight: 650;
+  padding: 12px 10px;
+}
+.new-conversation:hover {
+  background: var(--color-mint);
+}
+.workspace-sidebar a:focus-visible,
+.workspace-sidebar button:focus-visible {
+  outline-color: var(--color-mint);
+}
+.new-conversation span {
+  font-size: 22px;
+  line-height: 1;
+}
+.sidebar-links {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+.sidebar-links a {
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sidebar-links a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.sidebar-links a[aria-current="page"] {
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+.sidebar-recent-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 25px 10px 8px;
+  gap: 8px;
+}
+.sidebar-recent-heading h2 {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0;
+}
+.sidebar-recent-heading button {
+  background: transparent;
+  color: var(--color-surface);
+  font-size: 20px;
+  padding: 2px 7px;
+}
+.sidebar-recent-heading button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.sidebar-recents {
+  flex: 1;
+  min-height: 80px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sidebar-recents ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sidebar-recents a {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  margin: 3px 0;
+  text-decoration: none;
+  border-radius: 8px;
+  min-width: 0;
+}
+.sidebar-recents a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.sidebar-recents a[aria-current="page"] {
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+.sidebar-conversation-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.sidebar-recents time {
+  font-size: 12px;
+  color: var(--color-surface);
+}
+.sidebar-recents a[aria-current="page"] time {
+  color: var(--color-charcoal);
+}
+.sidebar-status {
+  padding: 0 12px;
+  font-size: 14px;
+}
+.sidebar-account {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-mint);
+}
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+}
+.account-initial {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface);
+  color: var(--color-teal);
+  font-weight: 700;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.sidebar-user div {
+  display: grid;
+  min-width: 0;
+}
+.sidebar-user strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-user div > span {
+  color: var(--color-surface);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account .sidebar-links {
+  margin-top: 12px;
+}
+.sidebar-signout {
+  color: var(--color-surface);
+  background: transparent;
+  text-align: left;
+  padding: 9px 13px;
+  width: 100%;
+}
+.sidebar-signout:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.workspace-primary {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.workspace-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 20px 36px;
+  border-bottom: 1px solid var(--color-border);
+}
+.workspace-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.45px;
+  overflow-wrap: anywhere;
+}
+.workspace-notices {
+  padding: 0 36px;
+}
+.workspace-notices .error,
+.workspace-notices .notice {
+  margin: 12px 0;
+}
+.workspace-content {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 36px;
+}
+.workspace-page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+.workspace-page > .welcome:first-child,
+.workspace-page > .devices-section {
+  margin-top: 0;
+}
+.workspace-page .welcome {
+  margin-top: 20px;
+  padding: 26px;
+}
+.workspace-page .device-grid .welcome {
+  margin: 0;
+  padding: 22px;
+}
+.workspace-page .device-grid .welcome > a {
+  font-weight: 650;
+  text-decoration: none;
+}
+.workspace-page .device-grid .welcome > a:hover {
+  text-decoration: underline;
+}
+.workspace-page .welcome > h2:first-child {
+  margin-top: 0;
+}
+.workspace-content-chat {
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.workspace-content-chat .workspace-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  max-width: 920px;
+  padding: 0;
+}
+.workspace-content-chat .conversation-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.workspace-content-chat .conversation-panel > p {
+  flex-shrink: 0;
+}
+.workspace-content-chat .chat-transcript {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 24px 6px;
+}
+.workspace-content-chat .chat-message {
+  flex-shrink: 0;
+}
+.workspace-content-chat .composer-dock {
+  flex-shrink: 0;
+  padding: 12px 0 20px;
+  background: var(--color-surface);
+}
+.mobile-menu {
+  background: transparent;
+  color: var(--color-charcoal);
+  padding: 7px 11px;
+  font-size: 23px;
+  line-height: 1;
+  margin: 0;
+  border: 1px solid var(--color-border);
+}
+.mobile-menu:hover {
+  background: var(--color-mint);
+}
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border-radius: 0;
+  z-index: 30;
+  background: rgba(41, 59, 76, 0.35);
+}
+.sidebar-backdrop:hover {
+  background: rgba(41, 59, 76, 0.35);
+}
+@media (max-width: 800px) {
+  .workspace-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, calc(100vw - 40px));
+    z-index: 40;
+    padding: 22px 16px 16px;
+  }
+  .sidebar-open {
+    animation: open-sidebar 0.15s ease-out;
+  }
+  .workspace-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    min-height: 0;
+  }
+  .workspace-header .mobile-brand {
+    width: 174px;
+    height: auto;
+  }
+  .workspace-header h1 {
+    flex-basis: 100%;
+    font-size: 18px;
+  }
+  .workspace-content {
+    padding: 22px 20px;
+  }
+  .workspace-notices {
+    padding: 0 20px;
+  }
+  .workspace-content-chat {
+    padding: 0 14px;
+  }
+  .workspace-content-chat .chat-transcript {
+    padding-top: 16px;
+  }
+  .workspace-content-chat .composer-dock {
+    padding-bottom: 14px;
+  }
+  .workspace-page .welcome {
+    padding: 22px;
+  }
+}
+@keyframes open-sidebar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-open {
+    animation: none;
+  }
+}
+.workspace-header h1:focus {
+  outline: none;
+}

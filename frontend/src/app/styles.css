@@ -1,0 +1,9 @@
+/* Keep shared defaults first; feature rules retain their existing specificity. */
+@import "./styles/foundation.css";
+@import "./styles/conversation.css";
+@import "./styles/workspace.css";
+@import "./styles/home.css";
+@import "./styles/devices.css";
+@import "./styles/activity.css";
+@import "./styles/settings.css";
+@import "./styles/auth.css";
