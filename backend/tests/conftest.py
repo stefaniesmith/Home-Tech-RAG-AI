@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -67,6 +68,14 @@ def no_openai_requests(monkeypatch):
 def pytest_addoption(parser):
     parser.addoption("--require-postgres", action="store_true", help="Require TEST_DATABASE_URL")
     parser.addoption("--require-qdrant", action="store_true", help="Require both integration URLs")
+    parser.addoption("--run-recovery", action="store_true", help="Include Docker recovery tests")
+
+
+def pytest_ignore_collect(collection_path, config):
+    recovery = Path(__file__).parent / "recovery"
+    if not config.getoption("--run-recovery") and collection_path == recovery:
+        return True
+    return None
 
 
 def pytest_configure(config):

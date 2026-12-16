@@ -1,0 +1,88 @@
+x-app: &app
+  build:
+    context: .
+    dockerfile: backend/Dockerfile.recovery
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://hometech_app:hometech-app-local@postgres:5432/hometech
+    S3_ENDPOINT_URL: http://seaweedfs:8333
+    S3_PUBLIC_ENDPOINT_URL: http://seaweedfs:8333
+    S3_ACCESS_KEY: hometech
+    S3_SECRET_KEY: hometech-local-secret
+    S3_BUCKET: manuals
+    QDRANT_URL: http://qdrant:6333
+    OPENAI_API_KEY: offline-recovery-test
+    EMBEDDING_MODEL: recovery-offline
+    INGESTION_LEASE_SECONDS: 60
+    TRACING_ENABLED: 'false'
+  networks: [recovery]
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: hometech
+      POSTGRES_USER: hometech
+      POSTGRES_PASSWORD: hometech-local
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U hometech -d hometech']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [recovery]
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command: [mini, '-dir=/data', '-ip.bind=0.0.0.0']
+    environment:
+      AWS_ACCESS_KEY_ID: hometech
+      AWS_SECRET_ACCESS_KEY: hometech-local-secret
+      S3_BUCKET: manuals
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://localhost:9333/cluster/status']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes: [storage_data:/data]
+    networks: [recovery]
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    volumes: [qdrant_data:/qdrant/storage]
+    networks: [recovery]
+  init:
+    <<: *app
+    environment:
+      <<: *env
+      ADMIN_DATABASE_URL: postgresql+psycopg://hometech:hometech-local@postgres:5432/hometech
+    command: [sh, -c, 'uv run --no-sync alembic upgrade head && uv run --no-sync python -m hometech.agent.persistence && uv run --no-sync python -m hometech.db.provision && uv run --no-sync python -m hometech.storage.s3']
+    depends_on:
+      postgres: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+  api:
+    <<: *app
+    command: [uv, run, --no-sync, uvicorn, 'hometech.main:app', --host, 0.0.0.0, --port, '8000']
+    depends_on:
+      init: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8000/api/health/ready', timeout=5)"]
+      interval: 3s
+      timeout: 7s
+      retries: 30
+  worker:
+    <<: *app
+    command: [uv, run, --no-sync, python, tests/recovery/support/worker_entrypoint.py]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+  runner:
+    <<: *app
+    command: [uv, run, --no-sync, pytest, --run-recovery, -ra, tests/recovery]
+    depends_on:
+      api: {condition: service_healthy}
+      worker: {condition: service_started}
+networks:
+  recovery:
+    internal: true
+volumes:
+  postgres_data:
+  storage_data:
+  qdrant_data:

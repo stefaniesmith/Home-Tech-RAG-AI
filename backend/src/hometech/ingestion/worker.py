@@ -221,6 +221,28 @@ def cleanup_vectors(engine: Engine, index: IndexProvider) -> None:
             logger.warning("Vector cleanup pending for %s (%s)", document_id, type(error).__name__)
 
 
+def run_worker(
+    engine: Engine,
+    settings: Settings,
+    s3: S3Client,
+    embedder: EmbeddingProvider,
+    index: IndexProvider,
+    *,
+    once: bool = False,
+) -> None:
+    """Run the normal claim and maintenance loop with caller-owned resources."""
+    stop = Event()
+    while True:
+        jobs.discover(engine, settings)
+        processed = process_one(engine, settings, s3, embedder, index)
+        cleanup_vectors(engine, index)
+        cleanup_documents(engine, settings, s3)
+        if once:
+            break
+        if not processed:
+            stop.wait(WORKER_POLL_SECONDS)
+
+
 def main() -> None:
     """Own worker resources; require RAG configuration before claiming any jobs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -238,17 +260,8 @@ def main() -> None:
         VectorIndex(settings),
     )
     close_tracing = initialize(settings)
-    stop = Event()
     try:
-        while True:
-            jobs.discover(engine, settings)
-            processed = process_one(engine, settings, s3, embedder, index)
-            cleanup_vectors(engine, index)
-            cleanup_documents(engine, settings, s3)
-            if args.once:
-                break
-            if not processed:
-                stop.wait(WORKER_POLL_SECONDS)
+        run_worker(engine, settings, s3, embedder, index, once=args.once)
     except KeyboardInterrupt:
         pass
     finally:

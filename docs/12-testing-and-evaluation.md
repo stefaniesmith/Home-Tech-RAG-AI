@@ -17,6 +17,7 @@ describes how those suites are implemented and why they are separated.
 | Fast contracts | Backend pytest and frontend component/unit tests with fake providers | Validation, policy, parsing, UI state, and failure behavior |
 | PostgreSQL integration | Unique disposable schemas with generated PDFs and fake embeddings | Authorization, transactions, publication, replay, locks, and checkpoints |
 | Qdrant integration | Real vector server with disposable resources and fake vectors | Ownership/generation filtering and scoped vector deletion |
+| Ingestion smoke test | Isolated Compose stack, real upload and worker, fake embeddings | Publication across PostgreSQL, object storage, and Qdrant |
 | Live retrieval evaluation | Real embeddings, temporary account, uploaded synthetic manuals | Retrieval hits and ranking against explicit evidence labels |
 | Live answer evaluation | Conversation API and DeepEval judges on synthetic scenarios | Exploratory grounding, correctness, relevancy and citation availability |
 
@@ -25,6 +26,9 @@ response calls through an autouse fixture. This keeps its results independent of
 provider availability, cost, and model variation. Infrastructure tests use real
 PostgreSQL and Qdrant where mocks would not establish transaction or filtering
 behavior; fake vectors still keep these tests independent of semantic quality.
+The isolated [ingestion smoke test](../backend/tests/README.md#isolated-ingestion-smoke-test)
+checks the upload-to-publication path across separate services; failure recovery
+scenarios are planned but not yet implemented.
 
 The live suite is a sibling in `backend/evaluation/`, outside default pytest
 `testpaths`. It has its own fixtures. Explicitly selecting the suite with

@@ -7,6 +7,7 @@ from sqlalchemy.engine import make_url
 
 from hometech.agent.persistence import CHECKPOINT_TABLES
 from hometech.core.config import Settings
+from hometech.db import models  # noqa: F401  # Register tables in Base.metadata for grants.
 from hometech.db.session import Base, create_database_engine
 
 
