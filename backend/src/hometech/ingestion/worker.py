@@ -115,8 +115,14 @@ def process_one(
     index: IndexProvider,
     *,
     extractor: Callable[[bytes, Settings], list[ExtractedPage]] = extract_pages,
+    on_claim: Callable[[IngestionJob], None] | None = None,
 ) -> bool:
-    """Process at most one claimed job and mark late vector writes for retryable cleanup."""
+    """Process at most one claimed job and mark late vector writes for cleanup.
+
+    After a claim commits, ``on_claim`` receives the detached job while its
+    heartbeat is active, before document processing starts. Callback exceptions
+    follow the same failure and retry handling as processing exceptions.
+    """
     job = jobs.claim(engine, settings)
     if job is None:
         return False
@@ -125,6 +131,8 @@ def process_one(
         fields(job_id=str(job.id), generation_id=str(job.lease_token), attempt=job.attempts)
         try:
             with heartbeat(engine, job, settings):
+                if on_claim is not None:
+                    on_claim(job)
                 source = jobs.start_document(engine, job, settings)
                 if source is None:
                     return True
@@ -229,17 +237,26 @@ def run_worker(
     index: IndexProvider,
     *,
     once: bool = False,
+    on_claim: Callable[[IngestionJob], None] | None = None,
+    on_idle: Callable[[], None] | None = None,
 ) -> None:
-    """Run the normal claim and maintenance loop with caller-owned resources."""
+    """Run the claim and maintenance loop with caller-owned resources.
+
+    ``on_claim`` is passed to each processing attempt. After an empty poll and
+    maintenance, ``on_idle`` runs before the idle wait; its exceptions propagate
+    out of the loop. Neither callback is invoked by the normal worker entrypoint.
+    """
     stop = Event()
     while True:
         jobs.discover(engine, settings)
-        processed = process_one(engine, settings, s3, embedder, index)
+        processed = process_one(engine, settings, s3, embedder, index, on_claim=on_claim)
         cleanup_vectors(engine, index)
         cleanup_documents(engine, settings, s3)
         if once:
             break
         if not processed:
+            if on_idle is not None:
+                on_idle()
             stop.wait(WORKER_POLL_SECONDS)
 
 

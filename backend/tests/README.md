@@ -88,7 +88,10 @@ requires network access for dependencies and tokenizer data.
 The script prints service diagnostics on failure and removes its project
 resources on exit; it does not use or reset the normal development volumes. The
 recovery suite is excluded from ordinary pytest collection and the script selects
-it with `--run-recovery`. Recovery failure scenarios are not yet implemented.
+it with `--run-recovery`. Worker-crash recovery scenarios are not yet implemented.
+The suite also exercises controlled embedding and post-index barriers, a transient
+embedding failure, and lease renewal while a second worker polls. The heartbeat
+check waits longer than the test lease, so this suite takes over a minute.
 
 ## Integration verification
 
