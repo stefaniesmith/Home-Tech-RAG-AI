@@ -1,6 +1,7 @@
 """End-to-end smoke test for the isolated recovery environment."""
 
 import hashlib
+import os
 import time
 from uuid import UUID
 
@@ -16,10 +17,12 @@ from hometech.db.models import Device, Document, DocumentChunk, IngestionJob
 
 
 def test_upload_and_publish():
-    settings = Settings()
+    settings = Settings(_env_file=None)
     data = pdf_bytes(pages=3)
     client = httpx.Client(
-        base_url="http://api:8000", headers={"Origin": "http://localhost:5173"}, timeout=20
+        base_url=os.environ["RECOVERY_API_URL"],
+        headers={"Origin": "http://localhost:5173"},
+        timeout=20,
     )
     engine = create_engine(settings.database_url)
     qdrant = QdrantClient(url=settings.qdrant_url)

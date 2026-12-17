@@ -73,25 +73,28 @@ do not establish hosted GitHub Actions execution.
 
 ## Isolated ingestion smoke test
 
+Install the backend's locked dependencies with `(cd backend && uv sync --frozen)`.
 From the repository root, with Docker Compose available, run:
 
 ```sh
 ./scripts/test-ingestion-recovery.sh
 ```
 
-The script builds a test image and starts a uniquely named Compose project with
-disposable volumes and an internal network. It uploads a synthetic PDF through
-the API and checks publication in PostgreSQL and Qdrant. The worker uses
+The script runs pytest on the host and starts a uniquely named Compose project with
+disposable volumes. Required service ports bind dynamically on loopback; the
+workers use an internal network. It uploads a synthetic PDF through the API and
+checks publication in PostgreSQL and Qdrant. The worker uses
 deterministic offline embeddings; no OpenAI key is needed. Building the image
 requires network access for dependencies and tokenizer data.
 
 The script prints service diagnostics on failure and removes its project
 resources on exit; it does not use or reset the normal development volumes. The
 recovery suite is excluded from ordinary pytest collection and the script selects
-it with `--run-recovery`. Worker-crash recovery scenarios are not yet implemented.
-The suite also exercises controlled embedding and post-index barriers, a transient
-embedding failure, and lease renewal while a second worker polls. The heartbeat
-check waits longer than the test lease, so this suite takes over a minute.
+it with `--run-recovery`. Pytest controls only the named workers in that project
+directly through Docker Compose. The suite also exercises controlled embedding and post-index barriers, a transient
+embedding failure, lease renewal, and worker crashes before and after vector writes.
+Crash tests kill a worker in the isolated project and verify reclaim and publication
+by its peer. The suite waits for real lease expiry and takes several minutes.
 
 ## Integration verification
 

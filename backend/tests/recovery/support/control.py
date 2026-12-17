@@ -18,8 +18,8 @@ from uuid import uuid4
 class Controls:
     """Coordinate test workers through a shared directory and advisory lock."""
 
-    def __init__(self, root: str = "/control"):
-        self.root = Path(root)
+    def __init__(self, root: str | None = None):
+        self.root = Path(root or os.environ.get("RECOVERY_CONTROL_DIR", "/control"))
         self.root.mkdir(parents=True, exist_ok=True)
 
     @contextmanager

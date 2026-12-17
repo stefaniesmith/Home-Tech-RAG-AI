@@ -1,6 +1,7 @@
 """Exercise test controls against real worker processes and backing services."""
 
 import json
+import os
 import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -85,12 +86,14 @@ def submit(client, controls, **rule):
 
 
 def test_barriers_and_heartbeat():
-    settings = Settings()
+    settings = Settings(_env_file=None)
     controls = Controls()
     engine = create_engine(settings.database_url)
     qdrant = QdrantClient(url=settings.qdrant_url)
     with httpx.Client(
-        base_url="http://api:8000", headers={"Origin": "http://localhost:5173"}, timeout=20
+        base_url=os.environ["RECOVERY_API_URL"],
+        headers={"Origin": "http://localhost:5173"},
+        timeout=20,
     ) as client:
         device_id, document_id = submit(
             client, controls, pause=["embedding_started", "vectors_written"]
@@ -178,12 +181,14 @@ def test_barriers_and_heartbeat():
 
 
 def test_scoped_transient_failure():
-    settings = Settings()
+    settings = Settings(_env_file=None)
     controls = Controls()
     engine = create_engine(settings.database_url)
     try:
         with httpx.Client(
-            base_url="http://api:8000", headers={"Origin": "http://localhost:5173"}, timeout=20
+            base_url=os.environ["RECOVERY_API_URL"],
+            headers={"Origin": "http://localhost:5173"},
+            timeout=20,
         ) as client:
             _, document_id = submit(client, controls, failures=1)
 

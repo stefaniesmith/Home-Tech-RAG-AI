@@ -5,7 +5,7 @@ x-app: &app
   environment: &env
     DATABASE_URL: postgresql+psycopg://hometech_app:hometech-app-local@postgres:5432/hometech
     S3_ENDPOINT_URL: http://seaweedfs:8333
-    S3_PUBLIC_ENDPOINT_URL: http://seaweedfs:8333
+    S3_PUBLIC_ENDPOINT_URL: ${RECOVERY_S3_PUBLIC_URL:-http://127.0.0.1:1}
     S3_ACCESS_KEY: hometech
     S3_SECRET_KEY: hometech-local-secret
     S3_BUCKET: manuals
@@ -27,8 +27,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    ports: ["127.0.0.1::5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
-    networks: [recovery]
+    networks: [recovery, host_access]
   seaweedfs:
     image: chrislusf/seaweedfs:4.56
     command: [mini, '-dir=/data', '-ip.bind=0.0.0.0']
@@ -41,12 +42,14 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    ports: ["127.0.0.1::8333"]
     volumes: [storage_data:/data]
-    networks: [recovery]
+    networks: [recovery, host_access]
   qdrant:
     image: qdrant/qdrant:v1.16.3
+    ports: ["127.0.0.1::6333"]
     volumes: [qdrant_data:/qdrant/storage]
-    networks: [recovery]
+    networks: [recovery, host_access]
   init:
     <<: *app
     environment:
@@ -58,6 +61,8 @@ services:
       seaweedfs: {condition: service_healthy}
   api:
     <<: *app
+    networks: [recovery, host_access]
+    ports: ["127.0.0.1::8000"]
     command: [uv, run, --no-sync, uvicorn, 'hometech.main:app', --host, 0.0.0.0, --port, '8000']
     depends_on:
       init: {condition: service_completed_successfully}
@@ -72,7 +77,7 @@ services:
     environment:
       <<: *env
       RECOVERY_WORKER: worker-a
-    volumes: [control_data:/control]
+    volumes: ["${RECOVERY_CONTROL_DIR:?Set RECOVERY_CONTROL_DIR}:/control"]
     command: [uv, run, --no-sync, python, tests/recovery/support/worker_entrypoint.py]
     depends_on:
       init: {condition: service_completed_successfully}
@@ -82,24 +87,16 @@ services:
     environment:
       <<: *env
       RECOVERY_WORKER: worker-b
-    volumes: [control_data:/control]
+    volumes: ["${RECOVERY_CONTROL_DIR:?Set RECOVERY_CONTROL_DIR}:/control"]
     command: [uv, run, --no-sync, python, tests/recovery/support/worker_entrypoint.py]
     depends_on:
       init: {condition: service_completed_successfully}
       qdrant: {condition: service_started}
-  runner:
-    <<: *app
-    volumes: [control_data:/control]
-    command: [uv, run, --no-sync, pytest, --run-recovery, -ra, tests/recovery]
-    depends_on:
-      api: {condition: service_healthy}
-      worker: {condition: service_started}
-      worker-peer: {condition: service_started}
 networks:
   recovery:
     internal: true
+  host_access:
 volumes:
   postgres_data:
   storage_data:
   qdrant_data:
-  control_data:
