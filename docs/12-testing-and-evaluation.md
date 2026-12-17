@@ -27,8 +27,8 @@ provider availability, cost, and model variation. Infrastructure tests use real
 PostgreSQL and Qdrant where mocks would not establish transaction or filtering
 behavior; fake vectors still keep these tests independent of semantic quality.
 The isolated [ingestion smoke test](../backend/tests/README.md#isolated-ingestion-smoke-test)
-checks the upload-to-publication path, lease renewal, a transient embedding failure,
-and worker-crash recovery across separate services.
+checks the upload-to-publication path, lease renewal, embedding failure and retry,
+failed replacement, and worker-crash recovery across separate services.
 
 The live suite is a sibling in `backend/evaluation/`, outside default pytest
 `testpaths`. It has its own fixtures. Explicitly selecting the suite with

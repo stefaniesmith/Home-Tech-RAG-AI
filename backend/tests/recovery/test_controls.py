@@ -45,6 +45,29 @@ def wait_until(check, timeout=120):
     raise AssertionError("Timed out waiting for recovery test condition")
 
 
+def upload_manual(client, controls, device_id, **rule):
+    headers = {"X-CSRF-Token": client.get("/api/auth/session").json()["csrf_token"]}
+    data = pdf_bytes(pages=3)
+    response = client.post(
+        f"/api/devices/{device_id}/manuals/upload-url",
+        headers=headers,
+        json={"filename": "manual.pdf", "file_size": len(data)},
+    )
+    assert response.status_code == 201, response.text
+    ticket = response.json()
+    document_id = UUID(ticket["document_id"])
+    controls.configure(document_id, **rule)
+    assert (
+        httpx.put(
+            ticket["upload_url"], headers=ticket["headers"], content=data, timeout=20
+        ).status_code
+        == 200
+    )
+    response = client.post(f"/api/documents/{document_id}/complete", headers=headers, json={})
+    assert response.status_code == 200, response.text
+    return document_id
+
+
 def submit(client, controls, **rule):
     response = client.post(
         "/api/auth/register",
@@ -64,25 +87,7 @@ def submit(client, controls, **rule):
     )
     assert response.status_code == 201, response.text
     device_id = UUID(response.json()["id"])
-    data = pdf_bytes(pages=3)
-    response = client.post(
-        f"/api/devices/{device_id}/manuals/upload-url",
-        headers=headers,
-        json={"filename": "manual.pdf", "file_size": len(data)},
-    )
-    assert response.status_code == 201, response.text
-    ticket = response.json()
-    document_id = UUID(ticket["document_id"])
-    controls.configure(document_id, **rule)
-    assert (
-        httpx.put(
-            ticket["upload_url"], headers=ticket["headers"], content=data, timeout=20
-        ).status_code
-        == 200
-    )
-    response = client.post(f"/api/documents/{document_id}/complete", headers=headers, json={})
-    assert response.status_code == 200, response.text
-    return device_id, document_id
+    return device_id, upload_manual(client, controls, device_id, **rule)
 
 
 def test_barriers_and_heartbeat():
@@ -192,6 +197,19 @@ def test_scoped_transient_failure():
         ) as client:
             _, document_id = submit(client, controls, failures=1)
 
+            def queued_retry():
+                with Session(engine) as db:
+                    job = db.scalar(
+                        select(IngestionJob).where(IngestionJob.document_id == document_id)
+                    )
+                    return (
+                        job.available_at
+                        if job and job.state == "queued" and job.attempts == 1
+                        else None
+                    )
+
+            available_at = wait_until(queued_retry)
+
             def succeeded():
                 with Session(engine) as db:
                     job = db.scalar(
@@ -204,5 +222,9 @@ def test_scoped_transient_failure():
             assert len(events) == 2
             assert sum(event["injected_failure"] for event in events) == 1
             assert len({event["generation"] for event in events}) == 2
+            second = next(
+                event for event in controls.events(document_id, "claimed") if event["attempt"] == 2
+            )
+            assert datetime.fromisoformat(second["time"]) >= available_at
     finally:
         engine.dispose()

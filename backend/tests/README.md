@@ -91,8 +91,10 @@ The script prints service diagnostics on failure and removes its project
 resources on exit; it does not use or reset the normal development volumes. The
 recovery suite is excluded from ordinary pytest collection and the script selects
 it with `--run-recovery`. Pytest controls only the named workers in that project
-directly through Docker Compose. The suite also exercises controlled embedding and post-index barriers, a transient
-embedding failure, lease renewal, and worker crashes before and after vector writes.
+directly through Docker Compose. The suite exercises controlled embedding and
+post-index barriers, transient and exhausted embedding failures, failed manual
+replacement and explicit retry, lease renewal, and worker crashes before and after
+vector writes.
 Crash tests kill a worker in the isolated project and verify reclaim and publication
 by its peer. The suite waits for real lease expiry and takes several minutes.
 

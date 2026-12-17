@@ -63,8 +63,9 @@ class Controls:
     def checkpoint(self, context, stage, timeout=100):
         """Apply a scoped failure or barrier at a worker stage.
 
-        A matching embedding failure decrements the shared counter before raising
-        RuntimeError. A paused stage waits for its document/stage release file;
+        A matching embedding failure decrements the shared counter and raises
+        RuntimeError after any configured pause. A paused stage waits for its
+        document/stage release file;
         expiry records a timeout event and raises TimeoutError. Release files and
         rules persist for the lifetime of the isolated test project.
         """
@@ -81,8 +82,6 @@ class Controls:
                 self.write(rule_path.name, rule)
             pause = stage in rule.get("pause", [])
         self.event(context, stage, injected_failure=bool(failures), paused=pause)
-        if failures:
-            raise RuntimeError("Injected embedding failure")
         if pause:
             release = self.root / f"release-{document_id}-{stage}"
             deadline = time.monotonic() + timeout
@@ -92,6 +91,8 @@ class Controls:
                     raise TimeoutError(f"Recovery barrier timed out: {stage}")
                 time.sleep(0.1)
             self.event(context, "barrier_released", barrier=stage)
+        if failures:
+            raise RuntimeError("Injected embedding failure")
 
     def release(self, document_id, stage):
         """Release workers paused for this document and stage, including future arrivals."""
