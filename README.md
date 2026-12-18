@@ -135,6 +135,8 @@ sh scripts/check.sh
 This runs backend Ruff lint/format, mypy, pytest, and frontend `pnpm check`.
 Integration tests use explicit disposable PostgreSQL/Qdrant prerequisites; see
 [test execution guide](backend/tests/README.md). No API key is needed.
+The separate [ingestion recovery suite](docs/12-testing-and-evaluation.md#ingestion-recovery-tests)
+tests worker crashes, retries, and guarded publication using an isolated local stack.
 The workflow defines separate fast checks and required integration jobs; hosted
 execution must be confirmed in GitHub Actions. `docker compose config --quiet`
 validates the application Compose configuration separately.
@@ -160,8 +162,9 @@ for metrics, commands, and limits.
 
 Ordinary automated tests establish contracts with fake providers; the small live
 evaluation provides limited synthetic retrieval and answer evidence, not broad
-real-world quality. Recorded checks do not establish hosted CI execution or a
-complete successful PDF-ingestion run against the current configuration. PostgreSQL/Qdrant tests require opt-in URLs.
+real-world quality. The local recovery suite has completed PDF ingestion with fake
+embeddings; this does not establish a successful real-provider ingestion run or
+hosted CI execution. PostgreSQL/Qdrant tests require opt-in URLs.
 Citation syntax and model-selected reply kinds cannot prove grounding; current
 policy gaps are documented in the agent guide. Scanned/encrypted PDFs, account
 recovery/deletion, history erasure and automatic retention are unsupported.

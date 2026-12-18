@@ -179,6 +179,9 @@ See [testing and evaluation](12-testing-and-evaluation.md) and the [evaluation d
 | Publish | Device/job lock verifies lease, reference and deletion before switching | Stale/deleted attempt rejected; previous active manual preserved |
 | Cleanup | Independent object/vector flags and tombstones | Worker loop or explicit cleanup command retries |
 
+The [ingestion recovery tests](12-testing-and-evaluation.md#ingestion-recovery-tests)
+exercise these worker, retry, publication, and cleanup boundaries with local services.
+
 Deletion racing a worker prevents publication; an acknowledged vector write alone
 cannot resurrect SQL eligibility. Configuration changes cancel obsolete queued
 work; ready manuals need re-upload for the new fingerprint. There is no automatic
