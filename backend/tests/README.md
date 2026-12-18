@@ -71,7 +71,7 @@ Do not reset the application's database or volumes.
 The workflow is defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); local command results
 do not establish hosted GitHub Actions execution.
 
-## Isolated ingestion smoke test
+## Ingestion recovery tests
 
 Install the backend's locked dependencies with `(cd backend && uv sync --frozen)`.
 From the repository root, with Docker Compose available, run:
@@ -87,9 +87,18 @@ checks publication in PostgreSQL and Qdrant. The worker uses
 deterministic offline embeddings; no OpenAI key is needed. Building the image
 requires network access for dependencies and tokenizer data.
 
-The script prints service diagnostics on failure and removes its project
+Each run writes JUnit outcomes, test events, container states, selected database
+and vector metadata, and a summary of known service warnings under
+`backend/recovery-results/<project>/`. These artifacts omit raw service logs,
+pytest tracebacks, document text, and credentials. The script removes its project
 resources on exit; it does not use or reset the normal development volumes. The
-recovery suite is excluded from ordinary pytest collection and the script selects
+script forwards termination signals during long-running startup commands and pytest,
+then waits before collecting diagnostics and tearing down the isolated project. The
+service summary records fixed categories for recognized startup errors and marks
+log collection as unavailable when it fails. It scans only the last 500 log lines
+per service, so it may miss errors. An error marker without a category means the
+failure was not recognized; it does not include the original message.
+The recovery suite is excluded from ordinary pytest collection and the script selects
 it with `--run-recovery`. Pytest controls only the named workers in that project
 directly through Docker Compose. The suite exercises controlled embedding and
 post-index barriers, transient and exhausted embedding failures, failed manual
@@ -97,6 +106,13 @@ replacement and explicit retry, lease renewal, and worker crashes before and aft
 vector writes.
 Crash tests kill a worker in the isolated project and verify reclaim and publication
 by its peer. The suite waits for real lease expiry and takes several minutes.
+Pytest has a 15-minute deadline and a skipped recovery case fails the command.
+
+The [manual recovery workflow](../../.github/workflows/ingestion-recovery.yml) uses
+the same script and uploads the diagnostics even when the test step fails. Run it
+from GitHub's Actions tab using **Run workflow**, then inspect the run's artifact
+and duration. It does not run automatically on pull requests; that can be
+reconsidered after repeated manual runs establish its reliability and runtime.
 
 ## Integration verification
 

@@ -92,7 +92,11 @@ def pytest_configure(config):
 def pytest_sessionfinish(session, exitstatus):
     # Required tiers must never become green through skipped cases.
     config = session.config
-    if config.getoption("--require-postgres") or config.getoption("--require-qdrant"):
+    if (
+        config.getoption("--require-postgres")
+        or config.getoption("--require-qdrant")
+        or config.getoption("--run-recovery")
+    ):
         reporter = config.pluginmanager.get_plugin("terminalreporter")
         if reporter and reporter.stats.get("skipped") and exitstatus == 0:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED

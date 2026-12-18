@@ -17,7 +17,7 @@ describes how those suites are implemented and why they are separated.
 | Fast contracts | Backend pytest and frontend component/unit tests with fake providers | Validation, policy, parsing, UI state, and failure behavior |
 | PostgreSQL integration | Unique disposable schemas with generated PDFs and fake embeddings | Authorization, transactions, publication, replay, locks, and checkpoints |
 | Qdrant integration | Real vector server with disposable resources and fake vectors | Ownership/generation filtering and scoped vector deletion |
-| Ingestion smoke test | Isolated Compose stack, real upload and worker, fake embeddings | Publication across PostgreSQL, object storage, and Qdrant |
+| Ingestion recovery | Isolated Compose stack, real upload and workers, fake embeddings | Publication, retry, and recovery across PostgreSQL, object storage, and Qdrant |
 | Live retrieval evaluation | Real embeddings, temporary account, uploaded synthetic manuals | Retrieval hits and ranking against explicit evidence labels |
 | Live answer evaluation | Conversation API and DeepEval judges on synthetic scenarios | Exploratory grounding, correctness, relevancy and citation availability |
 
@@ -26,9 +26,8 @@ response calls through an autouse fixture. This keeps its results independent of
 provider availability, cost, and model variation. Infrastructure tests use real
 PostgreSQL and Qdrant where mocks would not establish transaction or filtering
 behavior; fake vectors still keep these tests independent of semantic quality.
-The isolated [ingestion smoke test](../backend/tests/README.md#isolated-ingestion-smoke-test)
-checks the upload-to-publication path, lease renewal, embedding failure and retry,
-failed replacement, and worker-crash recovery across separate services.
+The [ingestion recovery tests](#ingestion-recovery-tests) exercise the upload,
+worker, and publication lifecycle across separate services.
 
 The live suite is a sibling in `backend/evaluation/`, outside default pytest
 `testpaths`. It has its own fixtures. Explicitly selecting the suite with
@@ -37,6 +36,27 @@ embedding, answer-generation and judge calls, without an additional flag. The or
 this suite. Missing configuration or services produce errors rather than skipped
 cases. Pytest is the single evaluation entry point; validation remains an internal
 setup step.
+
+## Ingestion recovery tests
+
+The recovery suite uses synthetic PDFs, PostgreSQL, S3-compatible storage, Qdrant,
+and two worker containers. Test-only controls pause a known attempt or inject an
+embedding failure; pytest runs on the host and can stop a worker in the isolated
+Compose project. The production queue, lease renewal, and publication logic run
+against real local services.
+
+| Condition | Evidence checked |
+| --- | --- |
+| Worker remains alive | Its lease renews while the peer polls; the original attempt publishes |
+| Worker dies during embedding | A peer reclaims the job after lease expiry and publishes a new generation |
+| Worker dies after vector writes | Unpublished vectors remain ineligible; the peer publishes a complete generation and stale vectors are cleaned up |
+| Embedding failure and exhausted retries | A transient failure retries after its scheduled time; exhausted jobs remain failed through an observation window |
+| Replacement fails | The previous manual remains available; an explicit retry publishes the replacement and old vectors are cleaned up |
+
+The suite uses fake embeddings and synthetic PDFs. Its results demonstrate local
+recovery behavior; they do not establish production capacity or retrieval quality.
+See the [test guide](../backend/tests/README.md#ingestion-recovery-tests) for
+commands, artifacts, and workflow instructions.
 
 ## Isolation and CI decisions
 
