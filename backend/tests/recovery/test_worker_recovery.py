@@ -7,42 +7,23 @@ from uuid import UUID
 
 import httpx
 import pytest
-from qdrant_client import QdrantClient, models
+from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from support.control import Controls
 from support.docker import worker_action
-from test_controls import submit, wait_until
+from support.helpers import (
+    QueryEmbeddings,
+    create_device_and_submit_manual,
+    point_ids_for_generation,
+    wait_until,
+)
 
 from hometech.core.config import Settings
 from hometech.db.models import Device, Document, DocumentChunk, IngestionJob
 from hometech.models.auth import AuthContext
 from hometech.retrieval.index import VectorIndex
 from hometech.retrieval.service import search
-
-
-class QueryEmbeddings:
-    def __init__(self, dimensions):
-        self.dimensions = dimensions
-
-    def embed(self, texts):
-        return [[1.0] + [0.0] * (self.dimensions - 1) for _ in texts]
-
-    def close(self):
-        pass
-
-
-def points(qdrant, collection, generation):
-    result, offset = qdrant.scroll(
-        collection,
-        scroll_filter=models.Filter(
-            must=[models.FieldCondition(key="index_id", match=models.MatchValue(value=generation))]
-        ),
-        limit=1000,
-        with_payload=False,
-    )
-    assert offset is None
-    return {UUID(str(point.id)) for point in result}
 
 
 @pytest.mark.parametrize("stage", ["embedding_started", "vectors_written"])
@@ -60,7 +41,10 @@ def test_crash_and_reclaim(stage):
         timeout=20,
     ) as client:
         try:
-            device_id, document_id = submit(client, controls, pause=[stage])
+            # Pause the first attempt before publication.
+            device_id, document_id = create_device_and_submit_manual(
+                client, controls, pause=[stage]
+            )
             session = client.get("/api/auth/session").json()
             auth = AuthContext(
                 UUID(session["user"]["id"]),
@@ -94,8 +78,12 @@ def test_crash_and_reclaim(stage):
                     )
                     == []
                 )
-            old_points = points(qdrant, collection, old_generation)
-            assert (len(old_points) >= 3) if stage == "vectors_written" else not old_points
+            old_points = point_ids_for_generation(qdrant, collection, old_generation)
+            if stage == "vectors_written":
+                assert len(old_points) >= 3
+            else:
+                assert not old_points
+            # Kill the paused worker and wait for its lease to expire.
             worker_action(first["worker"], "kill")
             killed = first["worker"]
             killed_at = datetime.now(UTC).isoformat()
@@ -115,6 +103,7 @@ def test_crash_and_reclaim(stage):
                     None,
                 )
 
+            # Confirm the peer reclaims the job under a new generation.
             second = wait_until(reclaimed, timeout=120)
             assert datetime.fromisoformat(second["time"]) >= expires
             assert second["worker"] == peer and second["attempt"] == 2
@@ -142,8 +131,9 @@ def test_crash_and_reclaim(stage):
                     == []
                 )
             if stage == "vectors_written":
-                assert points(qdrant, collection, old_generation) == old_points
-                assert len(points(qdrant, collection, second["generation"])) >= 3
+                assert point_ids_for_generation(qdrant, collection, old_generation) == old_points
+                assert len(point_ids_for_generation(qdrant, collection, second["generation"])) >= 3
+            # Release the peer and verify that only its generation is published.
             controls.release(document_id, stage)
 
             def published():
@@ -168,7 +158,9 @@ def test_crash_and_reclaim(stage):
                     )
                 )
                 assert len(chunk_ids) == doc.chunk_count and len(chunk_ids) >= 3
-                assert points(qdrant, collection, second["generation"]) == chunk_ids
+                assert (
+                    point_ids_for_generation(qdrant, collection, second["generation"]) == chunk_ids
+                )
                 passages = search(
                     db,
                     auth,
@@ -179,7 +171,7 @@ def test_crash_and_reclaim(stage):
                     device_id=device_id,
                 )
                 assert passages and {passage.chunk_id for passage in passages} <= chunk_ids
-            wait_until(lambda: not points(qdrant, collection, old_generation))
+            wait_until(lambda: not point_ids_for_generation(qdrant, collection, old_generation))
             assert len(controls.events(document_id, "claimed")) == 2
             assert worker_action(killed, "status")["state"] == "exited"
             print(

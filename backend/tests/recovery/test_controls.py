@@ -2,17 +2,16 @@
 
 import json
 import os
-import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from pdf_fixtures import pdf_bytes
 from qdrant_client import QdrantClient, models
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from support.control import Controls
+from support.helpers import create_device_and_submit_manual, wait_until
 
 from hometech.core.config import Settings
 from hometech.db.models import Device, Document, DocumentChunk, IngestionJob
@@ -35,61 +34,6 @@ def test_failure_rules_are_worker_scoped_and_shared(tmp_path):
     ].count(True) == 1
 
 
-def wait_until(check, timeout=120):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.25)
-    raise AssertionError("Timed out waiting for recovery test condition")
-
-
-def upload_manual(client, controls, device_id, **rule):
-    headers = {"X-CSRF-Token": client.get("/api/auth/session").json()["csrf_token"]}
-    data = pdf_bytes(pages=3)
-    response = client.post(
-        f"/api/devices/{device_id}/manuals/upload-url",
-        headers=headers,
-        json={"filename": "manual.pdf", "file_size": len(data)},
-    )
-    assert response.status_code == 201, response.text
-    ticket = response.json()
-    document_id = UUID(ticket["document_id"])
-    controls.configure(document_id, **rule)
-    assert (
-        httpx.put(
-            ticket["upload_url"], headers=ticket["headers"], content=data, timeout=20
-        ).status_code
-        == 200
-    )
-    response = client.post(f"/api/documents/{document_id}/complete", headers=headers, json={})
-    assert response.status_code == 200, response.text
-    return document_id
-
-
-def submit(client, controls, **rule):
-    response = client.post(
-        "/api/auth/register",
-        json={
-            "first_name": "Test",
-            "last_name": "User",
-            "email": f"{uuid4().hex}@example.com",
-            "password": "several memorable words together",
-        },
-    )
-    assert response.status_code == 201, response.text
-    headers = {"X-CSRF-Token": response.json()["csrf_token"]}
-    response = client.post(
-        "/api/devices",
-        headers=headers,
-        json={"name": "Test", "category": "Kitchen appliances", "manufacturer": "Test"},
-    )
-    assert response.status_code == 201, response.text
-    device_id = UUID(response.json()["id"])
-    return device_id, upload_manual(client, controls, device_id, **rule)
-
-
 def test_barriers_and_heartbeat():
     settings = Settings(_env_file=None)
     controls = Controls()
@@ -100,7 +44,7 @@ def test_barriers_and_heartbeat():
         headers={"Origin": "http://localhost:5173"},
         timeout=20,
     ) as client:
-        device_id, document_id = submit(
+        device_id, document_id = create_device_and_submit_manual(
             client, controls, pause=["embedding_started", "vectors_written"]
         )
         try:
@@ -195,7 +139,7 @@ def test_scoped_transient_failure():
             headers={"Origin": "http://localhost:5173"},
             timeout=20,
         ) as client:
-            _, document_id = submit(client, controls, failures=1)
+            _, document_id = create_device_and_submit_manual(client, controls, failures=1)
 
             def queued_retry():
                 with Session(engine) as db:

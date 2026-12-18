@@ -9,8 +9,13 @@ from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from support.control import Controls
-from test_controls import submit, upload_manual, wait_until
-from test_worker_recovery import QueryEmbeddings, points
+from support.helpers import (
+    QueryEmbeddings,
+    create_device_and_submit_manual,
+    point_ids_for_generation,
+    upload_manual,
+    wait_until,
+)
 
 from hometech.core.config import Settings
 from hometech.core.limits import RETRY_BASE_SECONDS, RETRY_MAX_SECONDS, WORKER_POLL_SECONDS
@@ -47,7 +52,7 @@ def test_exhausted_retries_stop_automatically():
             headers={"Origin": "http://localhost:5173"},
             timeout=20,
         ) as client:
-            device_id, document_id = submit(
+            device_id, document_id = create_device_and_submit_manual(
                 client, controls, failures=settings.ingestion_max_attempts
             )
             job_id = wait_for_state(engine, document_id, "failed")
@@ -96,7 +101,8 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
             headers={"Origin": "http://localhost:5173"},
             timeout=20,
         ) as client:
-            device_id, old_id = submit(client, controls)
+            # Publish the original manual and capture its indexed generation.
+            device_id, old_id = create_device_and_submit_manual(client, controls)
             wait_for_state(engine, old_id, "succeeded")
             session = client.get("/api/auth/session").json()
             auth = AuthContext(
@@ -119,7 +125,8 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
                 )
                 assert (
                     old_chunks
-                    and points(index.client, collection, str(old_generation)) == old_chunks
+                    and point_ids_for_generation(index.client, collection, str(old_generation))
+                    == old_chunks
                 )
 
             def assert_old_available():
@@ -144,8 +151,12 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
                     )
                     assert passages and {item.document_id for item in passages} == {old_id}
                     assert {item.chunk_id for item in passages} <= old_chunks
-                assert points(index.client, collection, str(old_generation)) == old_chunks
+                assert (
+                    point_ids_for_generation(index.client, collection, str(old_generation))
+                    == old_chunks
+                )
 
+            # Exhaust replacement attempts while checking that the original stays available.
             replacement_id = upload_manual(
                 client,
                 controls,
@@ -184,6 +195,7 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
                 assert failed_job.attempts == settings.ingestion_max_attempts
                 assert db.get(Document, replacement_id).processing_status == "failed"
                 assert db.get(Device, device_id).pending_document_id == replacement_id
+            # Retry explicitly and verify the replacement becomes active.
             controls.configure(replacement_id, failures=0)
             headers = {"X-CSRF-Token": session["csrf_token"]}
             response = client.post(
@@ -227,7 +239,12 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
                     )
                 )
                 assert len(chunks) == new.chunk_count and len(chunks) >= 3
-                assert points(index.client, new.index_collection, str(new.index_run_id)) == chunks
+                assert (
+                    point_ids_for_generation(
+                        index.client, new.index_collection, str(new.index_run_id)
+                    )
+                    == chunks
+                )
                 passages = search(
                     db,
                     auth,
@@ -239,7 +256,9 @@ def test_failed_replacement_preserves_manual_until_explicit_retry():
                 )
                 assert passages and {item.document_id for item in passages} == {replacement_id}
                 assert {item.chunk_id for item in passages} <= chunks
-            wait_until(lambda: not points(index.client, collection, str(old_generation)))
+            wait_until(
+                lambda: not point_ids_for_generation(index.client, collection, str(old_generation))
+            )
     finally:
         if replacement_id is not None:
             controls.release(replacement_id, "embedding_started")
