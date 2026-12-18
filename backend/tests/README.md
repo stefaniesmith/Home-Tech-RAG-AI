@@ -114,20 +114,4 @@ from GitHub's Actions tab using **Run workflow**, then inspect the run's artifac
 and duration. It does not run automatically on pull requests; that can be
 reconsidered after repeated manual runs establish its reliability and runtime.
 
-## Integration verification
-
-From a clean development environment:
-
-1. `docker compose config --quiet`
-2. `docker compose up --build -d`
-3. Inspect `docker compose ps -a`: init exits 0, API/frontend become healthy.
-4. Request `/api/health/ready` directly and via `http://localhost:5173/api/health/ready`.
-5. Run `docker compose run --rm init` twice and confirm both succeed.
-6. Confirm `alembic current` reports the latest migration head.
-7. Write temporary markers to PostgreSQL, SeaweedFS, and Qdrant; restart the stack
-   without deleting volumes; confirm markers survive, then remove only markers.
-8. Stop a dependency and confirm readiness returns 503 while liveness stays 200;
-   restore the dependency and confirm readiness returns 200.
-
-Do not use `down -v` to verify persistence. It deliberately deletes stored data.
 
