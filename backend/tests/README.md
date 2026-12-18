@@ -89,7 +89,7 @@ requires network access for dependencies and tokenizer data.
 
 Each run writes JUnit outcomes, test events, container states, selected database
 and vector metadata, and a summary of known service warnings under
-`backend/recovery-results/<project>/`. These artifacts omit raw service logs,
+`backend/tests/recovery/results/<project>/`. These artifacts omit raw service logs,
 pytest tracebacks, document text, and credentials. The script removes its project
 resources on exit; it does not use or reset the normal development volumes. The
 script forwards termination signals during long-running startup commands and pytest,

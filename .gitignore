@@ -20,4 +20,4 @@ coverage/
 # Local reference manuals and generated evaluation reports
 temp_manuals/
 backend/evaluation/results/
-backend/recovery-results/
+backend/tests/recovery/results/

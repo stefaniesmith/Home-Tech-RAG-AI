@@ -5,7 +5,7 @@ cd "$root"
 project="hometech-recovery-$(date +%s)-$$"
 run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RECOVERY_CONTROL_DIR=$(mktemp -d /tmp/hometech-recovery.XXXXXX)
-artifact_dir="${RECOVERY_ARTIFACT_ROOT:-$root/backend/recovery-results}/$project"
+artifact_dir="${RECOVERY_ARTIFACT_ROOT:-$root/backend/tests/recovery/results}/$project"
 qdrant_address=
 pytest_started=0
 running_pid=
