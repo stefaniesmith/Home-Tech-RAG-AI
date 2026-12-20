@@ -5,12 +5,13 @@ cd "$root"
 project="hometech-recovery-$(date +%s)-$$"
 run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RECOVERY_CONTROL_DIR=$(mktemp -d /tmp/hometech-recovery.XXXXXX)
+RECOVERY_WORKER_USER="$(id -u):$(id -g)"
 artifact_dir="${RECOVERY_ARTIFACT_ROOT:-$root/backend/tests/recovery/results}/$project"
 qdrant_address=
 pytest_started=0
 running_pid=
 RECOVERY_S3_PUBLIC_URL=http://127.0.0.1:1
-export RECOVERY_CONTROL_DIR RECOVERY_S3_PUBLIC_URL
+export RECOVERY_CONTROL_DIR RECOVERY_S3_PUBLIC_URL RECOVERY_WORKER_USER
 compose() { docker compose -p "$project" -f compose.recovery.yml "$@"; }
 run_command() {
   "$@" <&0 &
@@ -107,6 +108,7 @@ run_command env -i PATH="$PATH" HOME="$HOME" \
   DOCKER_HOST="${DOCKER_HOST:-}" DOCKER_CONTEXT="${DOCKER_CONTEXT:-}" \
   DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
   RECOVERY_PROJECT="$project" RECOVERY_CONTROL_DIR="$RECOVERY_CONTROL_DIR" \
+  RECOVERY_WORKER_USER="$RECOVERY_WORKER_USER" \
   RECOVERY_S3_PUBLIC_URL="$RECOVERY_S3_PUBLIC_URL" \
   RECOVERY_API_URL="http://$api_address" \
   DATABASE_URL="postgresql+psycopg://hometech_app:hometech-app-local@$postgres_address/hometech" \

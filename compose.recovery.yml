@@ -74,21 +74,23 @@ services:
       retries: 30
   worker:
     <<: *app
+    user: ${RECOVERY_WORKER_USER:?Set RECOVERY_WORKER_USER}
     environment:
       <<: *env
       RECOVERY_WORKER: worker-a
     volumes: ["${RECOVERY_CONTROL_DIR:?Set RECOVERY_CONTROL_DIR}:/control"]
-    command: [uv, run, --no-sync, python, tests/recovery/support/worker_entrypoint.py]
+    command: [/app/.venv/bin/python, tests/recovery/support/worker_entrypoint.py]
     depends_on:
       init: {condition: service_completed_successfully}
       qdrant: {condition: service_started}
   worker-peer:
     <<: *app
+    user: ${RECOVERY_WORKER_USER:?Set RECOVERY_WORKER_USER}
     environment:
       <<: *env
       RECOVERY_WORKER: worker-b
     volumes: ["${RECOVERY_CONTROL_DIR:?Set RECOVERY_CONTROL_DIR}:/control"]
-    command: [uv, run, --no-sync, python, tests/recovery/support/worker_entrypoint.py]
+    command: [/app/.venv/bin/python, tests/recovery/support/worker_entrypoint.py]
     depends_on:
       init: {condition: service_completed_successfully}
       qdrant: {condition: service_started}
