@@ -1,0 +1,29 @@
+name: Ingestion recovery
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+          python-version: "3.13"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Run recovery suite
+        run: ./scripts/test-ingestion-recovery.sh
+      - name: Upload recovery diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ingestion-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backend/tests/recovery/results/
+          if-no-files-found: warn
+          retention-days: 7

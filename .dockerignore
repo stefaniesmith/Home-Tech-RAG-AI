@@ -16,6 +16,7 @@
 temp_manuals
 evaluation/results
 backend/evaluation/results
+backend/tests/recovery/results
 
 # Private logo design sources and font inputs; ship only final SVG artwork.
 assets/brand/
